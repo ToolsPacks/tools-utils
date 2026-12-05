@@ -9,7 +9,7 @@ class HttpHelper
      * 统一多功能原生 cURL 请求引擎 (GET/POST/PUT/DELETE 兼支持 Multipart 文件上传)
      * 完全替代臃肿的 GuzzleHttp，杜绝外部依赖
      */
-    public static function request(string $method, string $url, array|string|object|null $data = null, int $timeout = 10, array $customHeaders = [], bool $verifySsl = true): array
+    public static function request(string $method, string $url, array|string|object|null $data = null, int $timeout = 10, array $customHeaders = [], bool $verifySsl = true, ?string $caBundle = null): array
     {
         $ch = curl_init($url);
         $method = strtoupper($method);
@@ -20,6 +20,10 @@ class HttpHelper
         curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, $verifySsl);
         // 与 VERIFYPEER 保持一致：关闭校验时不再比对证书主机名
         curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, $verifySsl ? 2 : 0);
+        // 宿主未在 php.ini 配置 curl.cainfo 时，允许按调用方指定 CA 包（不关闭校验）
+        if ($caBundle !== null && $caBundle !== '' && is_file($caBundle)) {
+            curl_setopt($ch, CURLOPT_CAINFO, $caBundle);
+        }
 
         if ($data !== null) {
             // 智能判定是否为 Multipart 文件上传模式
@@ -103,16 +107,16 @@ class HttpHelper
         ];
     }
 
-    public static function get(string $url, array $headers = [], bool $verifySsl = true, int $timeout = 10): string
+    public static function get(string $url, array $headers = [], bool $verifySsl = true, int $timeout = 10, ?string $caBundle = null): string
     {
-        $res = self::request('GET', $url, null, $timeout, $headers, $verifySsl);
+        $res = self::request('GET', $url, null, $timeout, $headers, $verifySsl, $caBundle);
         return $res['body'];
     }
 
-    public static function postJson(string $url, array $data, int $timeout = 10, array $customHeaders = [], bool $verifySsl = true): string|bool
+    public static function postJson(string $url, array $data, int $timeout = 10, array $customHeaders = [], bool $verifySsl = true, ?string $caBundle = null): string|bool
     {
         try {
-            $res = self::request('POST', $url, $data, $timeout, $customHeaders, $verifySsl);
+            $res = self::request('POST', $url, $data, $timeout, $customHeaders, $verifySsl, $caBundle);
             return $res['body'];
         } catch (\Exception $e) {
             return false;
